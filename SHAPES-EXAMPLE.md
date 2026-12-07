@@ -136,6 +136,8 @@ If you still don't get a valid shape then there are some things you can try. Rem
 
 This section shows how to add message signing as an additional layer of protection in addition to an Approov token.
 
+The v5 endpoint checks the installation message signature only. If your app also sends an account message signature, the endpoint accepts it but does not check it. Account signatures use a secret that is private to your Approov account, and the Shapes server is shared by every account. A request that carries only an account signature is rejected.
+
 1. Set `ApproovConfig` to the account SDK configuration and set the Boolean `ApproovMessageSigning` to `YES` in `Info.plist`.
 
 2. The app enables the signing mutator after successful initialization and automatically selects `https://shapes.approov.io/v5/shapes`. Without an account configuration, signing stays off.
