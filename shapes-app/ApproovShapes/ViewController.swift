@@ -18,8 +18,6 @@ import UIKit
 import Moya
 
 class ViewController: UIViewController {
-    @IBOutlet weak var statusImageView: UIImageView!
-    @IBOutlet weak var statusTextView: UILabel!
     // Retained for the view's lifetime: requests are cancelled if their provider is released.
     var provider: MoyaProvider<MyService>?
 
@@ -33,40 +31,33 @@ class ViewController: UIViewController {
         provider = MoyaProvider<MyService>()
         // *** UNCOMMENT TO USE APPROOV: an Approov-backed provider for every protected request
         // provider = try? ShapesNetworking.makeProvider()
+
+        // Set up the screen
+        shapesView.configure(subtitle: "Swift · Moya", shapesPath: shapesClient.shapesPath)
+        shapesView.helloButton.addTarget(self, action: #selector(checkHello), for: .touchUpInside)
+        shapesView.shapeButton.addTarget(self, action: #selector(checkShape), for: .touchUpInside)
     }
 
+    // The screen, from Main.storyboard (see ShapesView.swift)
+    var shapesView: ShapesView { return view as! ShapesView }
+
     // Check hello endpoint
-    @IBAction func checkHello() {
+    @objc func checkHello() {
         let started = shapesClient.sayHello { result in
-            self.show(result)
+            self.shapesView.show(result)
         }
         if started {
-            statusImageView.image = UIImage(named: "approov")
-            statusTextView.text = "Checking connectivity..."
+            shapesView.showLoading(path: ShapesClient.path(of: .Hello), from: shapesView.helloButton)
         }
     }
 
     // Check shapes endpoint
-    @IBAction func checkShape() {
+    @objc func checkShape() {
         let started = shapesClient.getShape { result in
-            self.show(result)
+            self.shapesView.show(result)
         }
         if started {
-            statusImageView.image = UIImage(named: "approov")
-            statusTextView.text = "Checking app authenticity..."
+            shapesView.showLoading(path: shapesClient.shapesPath, from: shapesView.shapeButton)
         }
-    }
-
-    // Show the result of a request
-    func show(_ result: ShapesResult) {
-        switch result.stage {
-        case .hello:
-            statusImageView.image = UIImage(named: "hello")
-        case .shape(let kind):
-            statusImageView.image = UIImage(named: kind.rawValue)
-        default:
-            statusImageView.image = UIImage(named: "confused")
-        }
-        statusTextView.text = "\(result.pill): \(result.title)"
     }
 }
