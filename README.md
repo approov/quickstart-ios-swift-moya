@@ -6,7 +6,7 @@ This quickstart is for native iOS apps written in Swift that use [Moya](https://
 
 You need an Approov trial or paid account and its configuration string, which is in your onboarding email or available with `approov sdk -getConfigString`.
 
-> **New to Approov? Start with the [Shapes example](SHAPES-EXAMPLE.md).** It walks you through running a small Moya app, adding Approov to it, and seeing its API requests being accepted, and then adds message signing and secrets protection. The sample targets iOS 15 and is tested with Xcode 26.4 and 27.0.
+> **New to Approov? Start with the [Shapes example](SHAPES-EXAMPLE.md).** It walks you through running a small Moya app, adding Approov to it, and seeing its API requests being accepted, and then adds message signing and secrets protection. The sample targets iOS 15 and is tested with Xcode 26.4 and 27.2.
 
 The rest of this page lists the steps for adding Approov to your own Moya app. In the Shapes sample, each step is marked with an `APPROOV STEP` comment in `ShapesNetworking.swift`.
 
