@@ -11,7 +11,10 @@ import Moya
 // An ordinary Moya target: no Approov code is needed here. ApproovSession adds protection
 // to requests for domains added with `approov api -add`.
 enum MyService: Equatable {
-    case Hello          // v1: connectivity check, no protection
+    // Sent on every request in the X-Approov-Quickstart header, so the Shapes API can count each quickstart
+    static let quickstartID = "quickstart-ios-swift-moya"
+
+    case Hello          // connectivity check at /hello, no protection
     case Shape          // v1: checks only the API key
     case ProtectedShape // v3: also requires a valid Approov token
     case SignedShape    // v5: also requires an installation message signature
@@ -25,6 +28,7 @@ extension MyService: TargetType {
     // headers added later by a Moya plugin are not (see MOYA-OPTIONS.md).
     var headers: [String : String]? {
         return ["Content-type" : "application/json"
+                ,"X-Approov-Quickstart" : MyService.quickstartID
                 // *** COMMENT IF USING APPROOV SECRETS PROTECTION
                 ,"Api-Key" : "yXClypapWNHIifHUWmBIyPFAm"
                 // *** UNCOMMENT IF USING APPROOV SECRETS PROTECTION
@@ -35,7 +39,7 @@ extension MyService: TargetType {
     var path: String {
         switch self {
         case .Hello:
-            return "v1/hello"
+            return "hello"
         case .Shape:
             return "v1/shapes"
         case .ProtectedShape:

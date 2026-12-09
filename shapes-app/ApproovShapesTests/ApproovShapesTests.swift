@@ -126,7 +126,7 @@ final class ApproovShapesTests: XCTestCase {
     }
 
     func testTargetsUseHTTPSAndExpectedPaths() throws {
-        for (target, path) in [(MyService.Hello, "/v1/hello"),
+        for (target, path) in [(MyService.Hello, "/hello"),
                                (.Shape, "/v1/shapes"),
                                (.ProtectedShape, "/v3/shapes"),
                                (.SignedShape, "/v5/shapes")] {
@@ -135,6 +135,8 @@ final class ApproovShapesTests: XCTestCase {
             XCTAssertEqual(request.url?.host, "shapes.approov.io")
             XCTAssertEqual(request.url?.path, path)
             XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Approov-Quickstart"), "quickstart-ios-swift-moya")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Api-Key"), "yXClypapWNHIifHUWmBIyPFAm")
         }
     }
 
@@ -150,7 +152,8 @@ final class ApproovShapesTests: XCTestCase {
         XCTAssertFalse(provider.session.startRequestsImmediately)
         let completed = expectation(description: "request through real Approov interceptor")
         CaptureProtocol.onRequest = { request in
-            XCTAssertEqual(request.url?.path, "/v1/hello")
+            XCTAssertEqual(request.url?.path, "/hello")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Approov-Quickstart"), MyService.quickstartID)
             XCTAssertNil(request.value(forHTTPHeaderField: "Approov-Token"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Approov-TraceID"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
