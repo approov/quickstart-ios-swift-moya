@@ -214,16 +214,16 @@ final class ApproovShapesTests: XCTestCase {
     }
 
     // Mirrors the unwrapping shown in SECRETS-PROTECTION.md#handling-rejections.
-    func testApproovRejectionCanBeReadFromMoyaError() {
-        let rejection = ApproovError.rejectionError(message: "rejected", ARC: "arc", rejectionReasons: "reasons")
-        let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: rejection), nil))
+    func testApproovErrorCanBeReadFromMoyaError() {
+        let networking = ApproovError.networkingError(message: "offline")
+        let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: networking), nil))
         guard case .failure(.underlying(let error, _)) = result,
-              case .rejectionError(_, let arc, let rejectionReasons)? = error.asAFError?.underlyingError as? ApproovError else {
+              let approovError = error.asAFError?.underlyingError as? ApproovError,
+              case .networkingError(let message) = approovError else {
             return XCTFail("ApproovError was not found in the Moya error")
         }
-        XCTAssertEqual(arc, "arc")
-        XCTAssertEqual(rejectionReasons, "reasons")
-        XCTAssertEqual(ShapesClient.result(for: .underlying(error, nil)).title, "The device failed Approov's checks")
+        XCTAssertEqual(message, "offline")
+        XCTAssertEqual(ShapesClient.result(for: .underlying(error, nil)).title, "Approov couldn't reach its service")
     }
 
     func testMoyaHTTPErrorIsHandledEvenThoughTransportSucceeded() {

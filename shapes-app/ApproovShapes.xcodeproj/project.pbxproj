@@ -572,7 +572,7 @@
 			repositoryURL = "https://github.com/approov/approov-service-alamofire";
 			requirement = {
 				kind = exactVersion;
-				version = 3.5.6;
+				version = 3.7.0;
 			};
 		};
 		25EE48DA2E60A443008E2FA0 /* XCRemoteSwiftPackageReference "Moya" */ = {

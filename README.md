@@ -12,11 +12,11 @@ The rest of this page lists the steps for adding Approov to your own Moya app. I
 
 ## ADDING APPROOV SERVICE DEPENDENCY
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/approov/approov-service-alamofire.git`, choose **Exact Version** `3.5.6`, and add the `ApproovAFSession` product to your app target.
+In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/approov/approov-service-alamofire.git`, choose **Exact Version** `3.7.0`, and add the `ApproovAFSession` product to your app target.
 
 ![Add Package Dependency](readme-images/add-package-repository.png)
 
-This also brings in Alamofire and the closed-source [Approov SDK](https://github.com/approov/approov-ios-sdk). You import the module as `ApproovAFSession`; the session class it provides is `ApproovSession`.
+This also brings in Alamofire and the closed-source [Approov SDK](https://github.com/approov/approov-ios-sdk) 3.7.0, which needs iOS 12 or later. You import the module as `ApproovAFSession`; the session class it provides is `ApproovSession`.
 
 ## INITIALIZING APPROOV
 
@@ -62,10 +62,10 @@ Your backend enforces Approov by checking the token on every request, so a reque
 | Initialization failed, or the Approov service is unavailable | Sent without a token | The backend rejects protected requests |
 | The API domain is not added to Approov | Sent unchanged | – |
 | No token because of a network problem, or a man-in-the-middle is detected | **Not sent** | `.failure` with a retryable Approov networking error |
-| A secret cannot be fetched for substitution | **Not sent** | `.failure` with an Approov error |
-| The server certificate does not match the Approov pins | **Not sent** | `.failure` |
+| A secret cannot be fetched for substitution | Sent with the fetch status, such as `REJECTED`, in place of the secret | The backend rejects it |
+| The server certificate does not match the Approov pins | **Not sent** | `.failure` with a `URLError` (`.serverCertificateUntrusted`) |
 
-A temporary network problem therefore gives the app an error it can retry, rather than a backend rejection, and a failed secret fetch stops the request instead of sending the placeholder. Pinning is always enforced because a man-in-the-middle could read everything on the connection, including tokens, secrets and user data. To change the decision for a particular status, install a custom service mutator; see [Reference](REFERENCE.md).
+A temporary network problem therefore gives the app an error it can retry, rather than a backend rejection. A failed secret fetch never sends the placeholder or the secret. Pinning is always enforced because a man-in-the-middle could read everything on the connection, including tokens, secrets and user data. To change the decision for a particular status, install a custom service mutator; see [Reference](REFERENCE.md).
 
 ## CHECKING IT WORKS
 
@@ -83,5 +83,5 @@ To protect your APIs or secrets, choose one or both of these options:
 See also:
 
 * [Moya options](MOYA-OPTIONS.md): plugins, retries, trust managers and delegates with `ApproovSession`.
-* [Reference](REFERENCE.md): the `ApproovService` API for service 3.5.6.
+* [Reference](REFERENCE.md): the `ApproovService` API for service 3.7.0.
 * [Testing](TESTING.md): running the sample's tests, and checks before you release.

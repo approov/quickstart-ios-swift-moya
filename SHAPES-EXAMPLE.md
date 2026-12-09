@@ -45,7 +45,7 @@ The subsequent steps of this guide show you how to provide better protection, ei
 
 ## ADD THE APPROOV SERVICE ALAMOFIRE
 
-The sample project already includes the `approov-service-alamofire` **3.5.6** package, so you do not need to add it here. In your own app, add it as described in [adding the dependency](README.md#adding-approov-service-dependency). The package provides the `ApproovAFSession` module, which includes the `ApproovSession` networking class.
+The sample project already includes the `approov-service-alamofire` **3.7.0** package, with the Approov SDK 3.7.0, so you do not need to add it here. In your own app, add it as described in [adding the dependency](README.md#adding-approov-service-dependency). The package provides the `ApproovAFSession` module, which includes the `ApproovSession` networking class.
 
 ## ENSURE THE SHAPES API IS ADDED
 

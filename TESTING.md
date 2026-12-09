@@ -1,6 +1,6 @@
 # Testing
 
-The sample uses Approov Alamofire service **3.5.6**, Moya **15.0.3** and the Approov SDK **3.5.3**. The committed `Package.resolved` locks every transitive dependency. It is tested with Xcode 26.4 (CI) and Xcode 27.0.
+The sample uses Approov Alamofire service **3.7.0**, Moya **15.0.3** and the Approov SDK **3.7.0**. The committed `Package.resolved` locks every transitive dependency. It is tested with Xcode 26.4 (CI) and Xcode 27.0.
 
 ## Run the tests
 
