@@ -22,8 +22,10 @@ class ViewController: UIViewController {
     @IBOutlet weak var statusTextView: UILabel!
     // Retained for the view's lifetime: requests are cancelled if their provider is released.
     var provider: MoyaProvider<MyService>?
-    private var currentRequest: Cancellable?
-    private var requestID = UUID()
+
+    // Makes the requests and reads the results (see ShapesClient.swift). It is created on first use, after
+    // viewDidLoad has set up the provider. AppDelegate.swift has already chosen the shapes endpoint.
+    lazy var shapesClient = ShapesClient(provider: provider, shapeTarget: ShapesNetworking.shapeTarget)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -33,44 +35,38 @@ class ViewController: UIViewController {
         // provider = try? ShapesNetworking.makeProvider()
     }
 
-    private static let sessionUnavailable = ShapesPresentation(message: "Unable to create the network session.",
-                                                               imageName: "confused")
-
-    @IBAction func checkHello() { request(.Hello) }
-    @IBAction func checkShape() { request(ShapesNetworking.shapeTarget) }
-
-    private func request(_ target: MyService) {
-        guard let provider = provider else {
-            render(Self.sessionUnavailable)
-            return
+    // Check hello endpoint
+    @IBAction func checkHello() {
+        let started = shapesClient.sayHello { result in
+            self.show(result)
         }
-        // A late response from an earlier tap must not replace the current result.
-        let id = UUID()
-        requestID = id
-        currentRequest?.cancel()
-        let message = target == .Hello ? "Checking connectivity..." :
-            (ShapesNetworking.isProtected ? "Checking app authenticity..." : "Loading public demo (unprotected)...")
-        render(ShapesPresentation(message: message,
-                                  imageName: "approov"))
-        currentRequest = provider.request(target, callbackQueue: .main) { [weak self] result in
-            guard let self = self, self.requestID == id else { return }
-            // Keep diagnostics (such as an Approov rejection and its ARC) in the log, not the UI.
-            switch result {
-            case .failure(let error):
-                NSLog("Shapes request to %@ failed: %@", target.path, error.localizedDescription)
-            case .success(let response) where response.statusCode != 200:
-                NSLog("Shapes request to %@ returned HTTP %ld", target.path, response.statusCode)
-            case .success:
-                break
-            }
-            self.render(ShapesPresentation.make(target: target, result: result))
+        if started {
+            statusImageView.image = UIImage(named: "approov")
+            statusTextView.text = "Checking connectivity..."
         }
     }
 
-    private func render(_ presentation: ShapesPresentation) {
-        statusImageView.image = UIImage(named: presentation.imageName)
-        statusTextView.text = presentation.message
+    // Check shapes endpoint
+    @IBAction func checkShape() {
+        let started = shapesClient.getShape { result in
+            self.show(result)
+        }
+        if started {
+            statusImageView.image = UIImage(named: "approov")
+            statusTextView.text = "Checking app authenticity..."
+        }
     }
 
-    deinit { currentRequest?.cancel() }
+    // Show the result of a request
+    func show(_ result: ShapesResult) {
+        switch result.stage {
+        case .hello:
+            statusImageView.image = UIImage(named: "hello")
+        case .shape(let kind):
+            statusImageView.image = UIImage(named: kind.rawValue)
+        default:
+            statusImageView.image = UIImage(named: "confused")
+        }
+        statusTextView.text = "\(result.pill): \(result.title)"
+    }
 }

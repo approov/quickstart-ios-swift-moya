@@ -7,8 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8B4F53DCEC78AF9BD6FBE148 /* ShapesClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93B2C9308E5A4517D5A1061 /* ShapesClient.swift */; };
 		17DC7B2E2E686FD000166AD6 /* ApproovAFSession in Frameworks */ = {isa = PBXBuildFile; productRef = 17DC7B2D2E686FD000166AD6 /* ApproovAFSession */; };
-		24291DE33A753656D41083EC /* ShapesResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8380AD873704F6E42252234 /* ShapesResponse.swift */; };
 		25EE48C72E605737008E2FA0 /* MyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25EE48C62E605732008E2FA0 /* MyService.swift */; };
 		4CD9CBAC9C1DB04DF456EE23 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 595FCE707508A1C9E8C8A05C /* Foundation.framework */; };
 		72CB8E0F803A791DDE74A973 /* ApproovShapesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC730F5149BE081A7C6546AD /* ApproovShapesTests.swift */; };
@@ -46,6 +46,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C93B2C9308E5A4517D5A1061 /* ShapesClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapesClient.swift; sourceTree = "<group>"; };
 		25EE48C62E605732008E2FA0 /* MyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyService.swift; sourceTree = "<group>"; };
 		595FCE707508A1C9E8C8A05C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		7BCEB6DB53DB5DF28B953138 /* ShapesNetworking.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShapesNetworking.swift; sourceTree = "<group>"; };
@@ -57,7 +58,6 @@
 		8475651C21EFCC4A0094ED94 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		8475652121EFCC4B0094ED94 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		8475652321EFCC4B0094ED94 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		A8380AD873704F6E42252234 /* ShapesResponse.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShapesResponse.swift; sourceTree = "<group>"; };
 		BC730F5149BE081A7C6546AD /* ApproovShapesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ApproovShapesTests.swift; sourceTree = "<group>"; };
 		CF1D5D645974C5B2540C2142 /* ApproovShapesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ApproovShapesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -121,6 +121,7 @@
 		8475651621EFCC4A0094ED94 /* ApproovShapes */ = {
 			isa = PBXGroup;
 			children = (
+				C93B2C9308E5A4517D5A1061 /* ShapesClient.swift */,
 				25EE48C62E605732008E2FA0 /* MyService.swift */,
 				8475651721EFCC4A0094ED94 /* AppDelegate.swift */,
 				A9F134C62EA2C8A100D72C41 /* SceneDelegate.swift */,
@@ -129,7 +130,6 @@
 				8475652021EFCC4B0094ED94 /* LaunchScreen.storyboard */,
 				8475651B21EFCC4A0094ED94 /* Main.storyboard */,
 				8475651921EFCC4A0094ED94 /* ViewController.swift */,
-				A8380AD873704F6E42252234 /* ShapesResponse.swift */,
 				7BCEB6DB53DB5DF28B953138 /* ShapesNetworking.swift */,
 			);
 			path = ApproovShapes;
@@ -260,11 +260,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8B4F53DCEC78AF9BD6FBE148 /* ShapesClient.swift in Sources */,
 				25EE48C72E605737008E2FA0 /* MyService.swift in Sources */,
 				8475651A21EFCC4A0094ED94 /* ViewController.swift in Sources */,
 				8475651821EFCC4A0094ED94 /* AppDelegate.swift in Sources */,
 				A9F134C72EA2C8A100D72C41 /* SceneDelegate.swift in Sources */,
-				24291DE33A753656D41083EC /* ShapesResponse.swift in Sources */,
 				94C2CE871EA055988F3D85AB /* ShapesNetworking.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
