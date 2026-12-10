@@ -163,7 +163,7 @@ approov policy -setInstallPubKey on
    <img src="readme-images/shape-signed.png" width="256" title="Shape Signed">
 </p>
 
-This indicates that in addition to the app obtaining a validly signed Approov token, the message also has a valid signature. The meter fills Signature only when the response says the install signature was valid. If message signing is off for your account, the API still returns a shape, and the meter says that the requests are not signed. When the response does not say, as in the screenshot above, Signature stays empty. The card text, "approoved with valid message signature", tells you the signature was checked.
+This indicates that in addition to the app obtaining a validly signed Approov token, the message also has a valid signature. The meter fills Signature only when the response says the install signature was valid. If message signing is off for your account, the API still returns a shape, and the meter says that the requests are not signed. In the screenshot above the API confirmed the signature, so all three segments are filled and the meter says "Each request is also signed by this app install." The card also shows the request ID the API sent.
 
 ## SHAPES APP WITH SECRETS PROTECTION
 
