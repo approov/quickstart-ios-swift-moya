@@ -49,65 +49,181 @@ final class ApproovShapesTests: XCTestCase {
         return try XCTUnwrap(captured, "The request did not leave the provider")
     }
 
-    private func present(_ json: String, code: Int = 200, target: MyService = .Shape) -> ShapesPresentation {
-        ShapesPresentation.make(target: target, result: .success(Response(statusCode: code, data: Data(json.utf8))))
+    private func present(_ json: String, code: Int = 200, header: String? = nil, hello: Bool = false) -> ShapesResult {
+        ShapesClient.result(status: code, data: Data(json.utf8), requestIDHeader: header, isHello: hello)
     }
 
     func testKnownShapes() {
-        for shape in ["circle", "rectangle", "square", "triangle"] {
-            XCTAssertEqual(present("{\"status\":\"ok\",\"shape\":\"\(shape)\"}"),
-                           ShapesPresentation(message: "ok", imageName: shape))
+        for shape in ShapeKind.allCases {
+            let result = present("{\"status\":\"ok\",\"shape\":\"\(shape.rawValue)\"}")
+            XCTAssertEqual(result.stage, .shape(shape))
+            XCTAssertEqual(result.title, shape.name)
+            XCTAssertEqual(result.body, "ok")
+            XCTAssertEqual(result.pill, "200")
+            XCTAssertEqual(result.tone, .ok)
         }
     }
 
     func testMixedCaseShape() {
-        XCTAssertEqual(present("{\"status\":\"ok\",\"shape\":\"CiRcLe\"}").imageName, "circle")
+        XCTAssertEqual(present("{\"status\":\"ok\",\"shape\":\"CiRcLe\"}").stage, .shape(.circle))
     }
 
     func testMalformedAndIncompleteResponsesDoNotCrash() {
-        for body in ["", "not json", "[]", "null", "{}", "{\"status\":\"ok\"}",
-                     "{\"shape\":\"circle\"}", "{\"status\":5,\"shape\":\"circle\"}",
-                     "{\"status\":\"ok\",\"shape\":null}"] {
-            XCTAssertEqual(present(body).message, "Invalid response from the Shapes API.", body)
-            XCTAssertEqual(present(body).imageName, "confused", body)
+        for body in ["", "not json", "[]", "null", "{}", "{\"status\":\"ok\"}", "{\"status\":\"ok\",\"shape\":null}"] {
+            XCTAssertEqual(present(body).stage, .unknownShape, body)
+            XCTAssertEqual(present(body).body, "Unknown shape", body)
+        }
+        // A status that is not text is left out
+        let result = present("{\"status\":5,\"shape\":\"circle\"}")
+        XCTAssertEqual(result.stage, .shape(.circle))
+        XCTAssertNil(result.body)
+    }
+
+    func testUnknownShapeShowsTheValueAsSent() {
+        let result = present("{\"status\":\"ok\",\"shape\":\"Hexagon\"}")
+        XCTAssertEqual(result.stage, .unknownShape)
+        XCTAssertEqual(result.title, "Hexagon")
+        XCTAssertEqual(result.body, "Unknown shape")
+    }
+
+    func testMessageSignatureIsRead() {
+        let result = present("{\"status\":\"ok\",\"shape\":\"square\",\"message_signature\":{\"install\":\"valid\"}}")
+        XCTAssertEqual(result.installSignature, "valid")
+    }
+
+    func testRejectionWithErrorObject() {
+        let body = """
+        {"status":"missing approov token","error":{"stage":"approov","code":"token_missing","reason":"no Approov token",
+        "hint":"Add the Approov service layer.","request_id":"6e91b433-a320-444d-99fb-31a61410ed39"}}
+        """
+        let result = present(body, code: 400, header: "header-id")
+        XCTAssertEqual(result.stage, .rejected)
+        XCTAssertEqual(result.pill, "400")
+        XCTAssertEqual(result.tone, .error)
+        XCTAssertEqual(result.code, "token_missing")
+        XCTAssertEqual(result.title, "No Approov token")
+        XCTAssertEqual(result.hint, "Add the Approov service layer.")
+        XCTAssertEqual(result.requestID, "6e91b433-a320-444d-99fb-31a61410ed39")
+        XCTAssertEqual(ShapesClient.logLine(path: "/v3/shapes", result: result),
+                       "Shapes GET /v3/shapes 400 token_missing 6e91b433-a320-444d-99fb-31a61410ed39")
+    }
+
+    func testRequestIDFallsBackToTheHeader() {
+        let result = present("{\"error\":{\"code\":\"route_not_found\",\"reason\":\"no such route\"}}", code: 404, header: "abc")
+        XCTAssertEqual(result.requestID, "abc")
+        XCTAssertEqual(result.title, "No such route")
+    }
+
+    func testRejectionWithoutErrorObject() {
+        let hint = "Check that the URL is https://shapes.approov.io and nothing between the app and the API blocks the request."
+        let withStatus = present("{\"status\":\"invalid api key\"}", code: 400)
+        XCTAssertEqual(withStatus.title, "invalid api key")
+        XCTAssertEqual(withStatus.hint, hint)
+        XCTAssertNil(withStatus.requestID)
+        for body in ["", "sensitive server diagnostics", "{\"status\":5}"] {
+            let result = present(body, code: 403)
+            XCTAssertEqual(result.title, "Request rejected", body)
+            XCTAssertEqual(result.hint, hint, body)
+            XCTAssertEqual(ShapesClient.logLine(path: "/v1/shapes", result: result), "Shapes GET /v1/shapes 403 - -")
         }
     }
 
-    func testUnknownShape() {
-        XCTAssertEqual(present("{\"status\":\"ok\",\"shape\":\"hexagon\"}").imageName, "confused")
-    }
-
-    func testHTTPFailuresForBothButtons() {
-        for target in [MyService.Hello, .Shape] {
-            for code in [204, 301, 401, 403, 429, 500, 503] {
-                let presentation = present("sensitive server diagnostics", code: code, target: target)
-                XCTAssertEqual(presentation.message, "HTTP \(code): request was not accepted.")
-                XCTAssertEqual(presentation.imageName, "confused")
-            }
+    func testServerError() {
+        for code in [500, 503] {
+            let result = present("{}", code: code, header: "id-5xx")
+            XCTAssertEqual(result.title, "The server failed")
+            XCTAssertEqual(result.hint, "Try again. If it keeps failing, send the request ID to Approov support.")
+            XCTAssertEqual(result.requestID, "id-5xx")
         }
     }
 
     func testHelloSuccess() {
-        XCTAssertEqual(present("hello", target: .Hello), ShapesPresentation(message: "200 : OK", imageName: "hello"))
+        let result = present("Hello from shapes", hello: true)
+        XCTAssertEqual(result.stage, .hello)
+        XCTAssertEqual(result.title, "Connected")
+        XCTAssertEqual(result.body, "The app reached shapes.approov.io.")
     }
 
-    func testNetworkFailureDoesNotExposeRequestDetails() {
-        let error = NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "sensitive request details"])
-        let presentation = ShapesPresentation.make(target: .Shape, result: .failure(.underlying(error, nil)))
-        XCTAssertEqual(presentation.imageName, "confused")
-        XCTAssertFalse(presentation.message.contains("sensitive"))
+    func testNetworkFailureShowsNoResponse() {
+        let offline = ShapesClient.result(for: .underlying(AFError.sessionTaskFailed(error: URLError(.notConnectedToInternet)), nil))
+        XCTAssertEqual(offline.pill, "No response")
+        XCTAssertEqual(offline.title, "Couldn't reach the server")
+        XCTAssertEqual(offline.tone, .network)
+        XCTAssertEqual(ShapesClient.logLine(path: "/v1/shapes", result: offline), "Shapes GET /v1/shapes no-response - -")
+        let timedOut = ShapesClient.result(for: .underlying(AFError.sessionTaskFailed(error: URLError(.timedOut)), nil))
+        XCTAssertEqual(timedOut.body, "The request timed out after 15 seconds.")
+    }
+
+    func testApproovErrorsAreNotSent() {
+        func map(_ error: ApproovError) -> ShapesResult {
+            ShapesClient.result(for: .underlying(AFError.requestAdaptationFailed(error: error), nil))
+        }
+        let rejection = map(.rejectionError(message: "rejected", ARC: "ABCDEFGHIJ", rejectionReasons: "jailbroken"))
+        XCTAssertEqual(rejection.pill, "Not sent")
+        XCTAssertEqual(rejection.title, "The device failed Approov's checks")
+        XCTAssertEqual(rejection.body, "rejected")
+        XCTAssertEqual(rejection.hint, "ARC: ABCDEFGHIJ. Rejection reasons: jailbroken. Send the ARC to Approov support to find out why.")
+        XCTAssertEqual(ShapesClient.logLine(path: "/v3/shapes", result: rejection), "Shapes GET /v3/shapes not-sent - -")
+        XCTAssertEqual(map(.rejectionError(message: "m", ARC: "A", rejectionReasons: "")).hint,
+                       "ARC: A. Send the ARC to Approov support to find out why.")
+        let networking = map(.networkingError(message: "no network"))
+        XCTAssertEqual(networking.title, "Approov couldn't reach its service")
+        XCTAssertEqual(networking.tone, .network)
+        XCTAssertEqual(map(.pinningError(message: "bad pin")).title, "The connection failed Approov's pinning check")
+        for error in [ApproovError.initializationError(message: "x"), .configurationError(message: "x"), .permanentError(message: "x")] {
+            XCTAssertEqual(map(error).title, "Approov isn't set up correctly")
+        }
+    }
+
+    // From approov-service-alamofire 3.7.0, a connection that pinning refuses fails with a URLError.
+    func testRefusedPinShowsThePinningState() {
+        let reason = AFError.ServerTrustFailureReason.trustEvaluationFailed(error: URLError(.serverCertificateUntrusted))
+        let result = ShapesClient.result(for: .underlying(AFError.serverTrustEvaluationFailed(reason: reason), nil))
+        XCTAssertEqual(result.pill, "Not sent")
+        XCTAssertEqual(result.title, "The connection failed Approov's pinning check")
+    }
+
+    func testOneRequestAtATime() {
+        let provider = MoyaProvider<MyService>(endpointClosure: { target in
+            Endpoint(url: URL(target: target).absoluteString,
+                     sampleResponseClosure: { .networkResponse(200, Data("hello".utf8)) },
+                     method: target.method, task: target.task, httpHeaderFields: target.headers)
+        }, stubClosure: MoyaProvider.delayedStub(0.3))
+        let client = ShapesClient(provider: provider, shapeTarget: .Shape)
+        let completed = expectation(description: "first request")
+        XCTAssertTrue(client.sayHello { result in
+            XCTAssertEqual(result.stage, .hello)
+            completed.fulfill()
+        })
+        XCTAssertTrue(client.isBusy)
+        XCTAssertFalse(client.getShape { _ in XCTFail("A second request must not start") })
+        wait(for: [completed], timeout: 5)
+        XCTAssertFalse(client.isBusy)
+    }
+
+    func testMissingProviderShowsSetupState() {
+        let client = ShapesClient(provider: nil, shapeTarget: .ProtectedShape)
+        XCTAssertEqual(client.shapesPath, "/v3/shapes")
+        let completed = expectation(description: "setup state")
+        client.getShape { result in
+            XCTAssertEqual(result.title, "Approov isn't set up correctly")
+            XCTAssertEqual(result.logStatus, "not-sent")
+            completed.fulfill()
+        }
+        wait(for: [completed], timeout: 5)
     }
 
     // Mirrors the unwrapping shown in SECRETS-PROTECTION.md#handling-rejections.
-    func testApproovRejectionCanBeReadFromMoyaError() {
-        let rejection = ApproovError.rejectionError(message: "rejected", ARC: "arc", rejectionReasons: "reasons")
-        let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: rejection), nil))
+    func testApproovErrorCanBeReadFromMoyaError() {
+        let networking = ApproovError.networkingError(message: "offline")
+        let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: networking), nil))
         guard case .failure(.underlying(let error, _)) = result,
-              case .rejectionError(_, let arc, let rejectionReasons)? = error.asAFError?.underlyingError as? ApproovError else {
+              let approovError = error.asAFError?.underlyingError as? ApproovError,
+              case .networkingError(let message) = approovError else {
             return XCTFail("ApproovError was not found in the Moya error")
         }
-        XCTAssertEqual(arc, "arc")
-        XCTAssertEqual(rejectionReasons, "reasons")
+        XCTAssertEqual(message, "offline")
+        XCTAssertEqual(ShapesClient.result(for: .underlying(error, nil)).title, "Approov couldn't reach its service")
     }
 
     func testMoyaHTTPErrorIsHandledEvenThoughTransportSucceeded() {
@@ -118,15 +234,15 @@ final class ApproovShapesTests: XCTestCase {
                      method: target.method, task: target.task, httpHeaderFields: target.headers)
         }, stubClosure: MoyaProvider.immediatelyStub)
         provider.request(.Hello) { result in
-            XCTAssertEqual(ShapesPresentation.make(target: .Hello, result: result).message,
-                           "HTTP 403: request was not accepted.")
+            guard case .success(let response) = result else { return XCTFail("Moya reported an HTTP 403 as a failure") }
+            XCTAssertEqual(ShapesClient.result(for: response, isHello: true).title, "Request rejected")
             completed.fulfill()
         }
         wait(for: [completed], timeout: 5)
     }
 
     func testTargetsUseHTTPSAndExpectedPaths() throws {
-        for (target, path) in [(MyService.Hello, "/v1/hello"),
+        for (target, path) in [(MyService.Hello, "/hello"),
                                (.Shape, "/v1/shapes"),
                                (.ProtectedShape, "/v3/shapes"),
                                (.SignedShape, "/v5/shapes")] {
@@ -135,6 +251,8 @@ final class ApproovShapesTests: XCTestCase {
             XCTAssertEqual(request.url?.host, "shapes.approov.io")
             XCTAssertEqual(request.url?.path, path)
             XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Approov-Quickstart"), "quickstart-ios-swift-moya")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Api-Key"), "yXClypapWNHIifHUWmBIyPFAm")
         }
     }
 
@@ -150,7 +268,8 @@ final class ApproovShapesTests: XCTestCase {
         XCTAssertFalse(provider.session.startRequestsImmediately)
         let completed = expectation(description: "request through real Approov interceptor")
         CaptureProtocol.onRequest = { request in
-            XCTAssertEqual(request.url?.path, "/v1/hello")
+            XCTAssertEqual(request.url?.path, "/hello")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Approov-Quickstart"), MyService.quickstartID)
             XCTAssertNil(request.value(forHTTPHeaderField: "Approov-Token"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Approov-TraceID"))
             XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
@@ -158,7 +277,7 @@ final class ApproovShapesTests: XCTestCase {
         }
         defer { CaptureProtocol.onRequest = nil }
         provider.request(.Hello) { result in
-            XCTAssertEqual(ShapesPresentation.make(target: .Hello, result: result).imageName, "hello")
+            XCTAssertEqual((try? result.get()).map { ShapesClient.result(for: $0, isHello: true).stage }, .hello)
             completed.fulfill()
         }
         wait(for: [completed], timeout: 5)
@@ -202,8 +321,9 @@ final class ApproovShapesTests: XCTestCase {
                     XCTFail("Live request failed: \(error)")
                 case .success(let response):
                     XCTAssertEqual(response.statusCode, 200)
-                    let presentation = ShapesPresentation.make(target: target, result: result)
-                    XCTAssertNotEqual(presentation.imageName, "confused", presentation.message)
+                    let shown = ShapesClient.result(for: response, isHello: target == .Hello)
+                    XCTAssertNotEqual(shown.stage, .unknownShape, shown.title)
+                    XCTAssertNotEqual(shown.stage, .rejected, shown.title)
                 }
                 completed.fulfill()
             }
@@ -266,8 +386,8 @@ final class ApproovShapesTests: XCTestCase {
         XCTAssertEqual(ShapesNetworking.shapeTarget, .SignedShape)
         let signedResponse = try liveResponse(for: .SignedShape, using: protectedProvider)
         XCTAssertEqual(signedResponse.statusCode, 200, "v5 response: \(responseBody(signedResponse))")
-        let presentation = ShapesPresentation.make(target: .SignedShape, result: .success(signedResponse))
-        XCTAssertNotEqual(presentation.imageName, "confused", presentation.message)
+        let shown = ShapesClient.result(for: signedResponse, isHello: false)
+        XCTAssertNotEqual(shown.stage, .unknownShape, shown.title)
 
         // Send the same authenticated request with corrupted signature bytes.
         // Use an ordinary session so the Approov interceptor cannot repair it.

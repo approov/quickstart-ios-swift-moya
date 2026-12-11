@@ -36,7 +36,7 @@ A retried request is adapted again, so it receives a fresh Approov token (and si
 
 ## Trust Manager
 
-`ApproovSession` 3.5.6 creates an `ApproovTrustManager` by default. Its `serverTrustManager` parameter accepts an `ApproovTrustManager`, not an arbitrary Alamofire `ServerTrustManager`. Keep the default unless you need additional trust evaluators for other hosts:
+`ApproovSession` 3.7.0 creates an `ApproovTrustManager` by default. Its `serverTrustManager` parameter accepts an `ApproovTrustManager`, not an arbitrary Alamofire `ServerTrustManager`. Keep the default unless you need additional trust evaluators for other hosts:
 
 ```swift
 let evaluators: [String: ServerTrustEvaluating] = [

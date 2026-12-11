@@ -18,12 +18,12 @@ import UIKit
 import Moya
 
 class ViewController: UIViewController {
-    @IBOutlet weak var statusImageView: UIImageView!
-    @IBOutlet weak var statusTextView: UILabel!
     // Retained for the view's lifetime: requests are cancelled if their provider is released.
     var provider: MoyaProvider<MyService>?
-    private var currentRequest: Cancellable?
-    private var requestID = UUID()
+
+    // Makes the requests and reads the results (see ShapesClient.swift). It is created on first use, after
+    // viewDidLoad has set up the provider. AppDelegate.swift has already chosen the shapes endpoint.
+    lazy var shapesClient = ShapesClient(provider: provider, shapeTarget: ShapesNetworking.shapeTarget)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -31,46 +31,33 @@ class ViewController: UIViewController {
         provider = MoyaProvider<MyService>()
         // *** UNCOMMENT TO USE APPROOV: an Approov-backed provider for every protected request
         // provider = try? ShapesNetworking.makeProvider()
+
+        // Set up the screen
+        shapesView.configure(subtitle: "Swift · Moya", shapesPath: shapesClient.shapesPath)
+        shapesView.helloButton.addTarget(self, action: #selector(checkHello), for: .touchUpInside)
+        shapesView.shapeButton.addTarget(self, action: #selector(checkShape), for: .touchUpInside)
     }
 
-    private static let sessionUnavailable = ShapesPresentation(message: "Unable to create the network session.",
-                                                               imageName: "confused")
+    // The screen, from Main.storyboard (see ShapesView.swift)
+    var shapesView: ShapesView { return view as! ShapesView }
 
-    @IBAction func checkHello() { request(.Hello) }
-    @IBAction func checkShape() { request(ShapesNetworking.shapeTarget) }
-
-    private func request(_ target: MyService) {
-        guard let provider = provider else {
-            render(Self.sessionUnavailable)
-            return
+    // Check hello endpoint
+    @objc func checkHello() {
+        let started = shapesClient.sayHello { result in
+            self.shapesView.show(result)
         }
-        // A late response from an earlier tap must not replace the current result.
-        let id = UUID()
-        requestID = id
-        currentRequest?.cancel()
-        let message = target == .Hello ? "Checking connectivity..." :
-            (ShapesNetworking.isProtected ? "Checking app authenticity..." : "Loading public demo (unprotected)...")
-        render(ShapesPresentation(message: message,
-                                  imageName: "approov"))
-        currentRequest = provider.request(target, callbackQueue: .main) { [weak self] result in
-            guard let self = self, self.requestID == id else { return }
-            // Keep diagnostics (such as an Approov rejection and its ARC) in the log, not the UI.
-            switch result {
-            case .failure(let error):
-                NSLog("Shapes request to %@ failed: %@", target.path, error.localizedDescription)
-            case .success(let response) where response.statusCode != 200:
-                NSLog("Shapes request to %@ returned HTTP %ld", target.path, response.statusCode)
-            case .success:
-                break
-            }
-            self.render(ShapesPresentation.make(target: target, result: result))
+        if started {
+            shapesView.showLoading(path: ShapesClient.path(of: .Hello), from: shapesView.helloButton)
         }
     }
 
-    private func render(_ presentation: ShapesPresentation) {
-        statusImageView.image = UIImage(named: presentation.imageName)
-        statusTextView.text = presentation.message
+    // Check shapes endpoint
+    @objc func checkShape() {
+        let started = shapesClient.getShape { result in
+            self.shapesView.show(result)
+        }
+        if started {
+            shapesView.showLoading(path: shapesClient.shapesPath, from: shapesView.shapeButton)
+        }
     }
-
-    deinit { currentRequest?.cancel() }
 }

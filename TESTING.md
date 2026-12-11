@@ -1,6 +1,6 @@
 # Testing
 
-The sample uses Approov Alamofire service **3.5.6**, Moya **15.0.3** and the Approov SDK **3.5.3**. The committed `Package.resolved` locks every transitive dependency. It is tested with Xcode 26.4 (CI) and Xcode 27.0.
+The sample uses Approov Alamofire service **3.7.0**, Moya **15.0.3** and the Approov SDK **3.7.0**. The committed `Package.resolved` locks every transitive dependency. It is tested with Xcode 26.4 (CI) and Xcode 27.2.
 
 ## Run the tests
 
@@ -16,7 +16,7 @@ xcodebuild -project shapes-app/ApproovShapes.xcodeproj \
 
 Remove an old result bundle before running again. Keep simulator ad-hoc signing (`CODE_SIGN_IDENTITY=-`): with `CODE_SIGNING_ALLOWED=NO` the build succeeds, but the simulator refuses to load the unsigned Approov framework.
 
-The deterministic tests need no network or account. They cover response handling, Moya session wiring, the order of Approov and Moya plugin processing, and requests after a failed initialization (see [failure handling](README.md#failure-handling)). They intercept requests before they leave the device, so they do not test TLS, pinning or attestation.
+The deterministic tests need no network or account. They cover how the app reads each response and error, one request at a time, the request headers, Moya session wiring, the order of Approov and Moya plugin processing, and requests after a failed initialization (see [failure handling](README.md#failure-handling)). They intercept requests before they leave the device, so they do not test TLS, pinning or attestation.
 
 CI also runs `python3 scripts/verify-dependencies.py build` after resolving packages, which checks that every package checkout matches `Package.resolved` and has no local changes.
 

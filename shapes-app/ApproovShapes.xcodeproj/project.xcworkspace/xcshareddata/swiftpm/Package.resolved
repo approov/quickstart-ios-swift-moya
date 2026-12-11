@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/approov/approov-ios-sdk.git",
       "state" : {
-        "revision" : "ddeee49a8116df7e48daddbe2eebcdacf642eab8",
-        "version" : "3.5.3"
+        "revision" : "65fe70496fd0d88c23d0298f2ef35806b2e54e17",
+        "version" : "3.7.0"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/approov/approov-service-alamofire",
       "state" : {
-        "revision" : "d02dc8d6bf97bd0600b90256135c7c7d7a30ad16",
-        "version" : "3.5.6"
+        "revision" : "4d9ae56366bcf9c7043f6642f234b30f50270da7",
+        "version" : "3.7.0"
       }
     },
     {

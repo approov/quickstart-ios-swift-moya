@@ -95,15 +95,6 @@ In this case it means that the value of `Authorization` holds the token value to
 
 With Moya, the binding header must already be on the request when it reaches `ApproovSession`: declare it in the target's `headers` or add it with an adapter passed to `ApproovSession(interceptor:)`. A header added by a Moya plugin such as `AccessTokenPlugin` is applied after Approov processing, so the token would not be bound to it. See [Moya plugins and Approov](MOYA-OPTIONS.md#moya-plugins-and-approov).
 
-### Prefetching
-If you wish to reduce the latency associated with fetching the first Approov token, then make this call immediately after initializing `ApproovService`:
-
-```swift
-ApproovService.prefetch()
-```
-
-This initiates the process of fetching an Approov token as a background task, so that a cached token is available immediately when subsequently needed, or at least the fetch time is reduced. Note that there is no point in performing a prefetch if you are using token binding.
-
 ### Prechecking
 You may wish to do an early check in your app to present a warning to the user if it is not going to be able to obtain valid Approov tokens because it fails the attestation process. Here is an example of calling the appropriate method in `ApproovService`:
 
