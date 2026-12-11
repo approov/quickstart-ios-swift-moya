@@ -258,7 +258,7 @@ final class ShapesClient {
         }
     }
 
-    static let setupHint = "Check the Approov setup steps in this quickstart's README: the config string, and that the SDK starts before the first request."
+    static let setupHint = "Check step 4 of the tutorial: the config string, and that Approov is initialized before the first request."
 
     static func pinning(message: String) -> ShapesResult {
         return notSent(stage: .rejected, tone: .error, title: "The connection failed Approov's pinning check",

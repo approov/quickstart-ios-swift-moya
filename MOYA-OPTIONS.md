@@ -6,11 +6,11 @@ This provides some other options available with the Moya networking stack. Moya 
 
 With Alamofire 5.11 or later (this quickstart locks 5.12.2), the session interceptor installed by `ApproovSession` adapts each request **before** the per-request interceptor that Moya uses to run plugin `prepare(_:target:)` methods. Approov therefore does not see headers added or changed by a Moya plugin, such as the `Authorization` header added by `AccessTokenPlugin`:
 
-* a plugin-added header is not available for [token binding](API-PROTECTION.md#token-binding) with `setBindingHeader(header:)`;
-* a placeholder in a plugin-added header is not [substituted](SECRETS-PROTECTION.md#substituting-the-secret-automatically);
-* a plugin-added header is not covered by an [installation message signature](API-PROTECTION.md#message-signing), and a plugin that changes a signed component (method, URL, `Content-Type` or body) after signing invalidates the signature.
+* a plugin-added header is not available for [token binding](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#token-binding) with `setBindingHeader(header:)`;
+* a placeholder in a plugin-added header is not [substituted](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#secure-strings);
+* a plugin-added header is not covered by an [installation message signature](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#message-signing), and a plugin that changes a signed component (method, URL, `Content-Type` or body) after signing invalidates the signature.
 
-Put any header that Approov must process in the target's `headers` (or in a custom `endpointClosure`), as the Shapes sample does for `Api-Key`. Alternatively, add it with an Alamofire adapter passed to the `ApproovSession` initializer; those adapters run before the Approov processing:
+Put any header that Approov must process in the target's `headers` (or in a custom `endpointClosure`), as the Shapes sample does for `Api-Key` in `MyService.swift`. Alternatively, add it with an Alamofire adapter passed to the `ApproovSession` initializer; those adapters run before the Approov processing:
 
 ```swift
 import Alamofire
@@ -21,6 +21,24 @@ let session = ApproovSession(startRequestsImmediately: false,
 ```
 
 Plugins that only observe requests and responses (such as `NetworkLoggerPlugin`, `willSend` or `didReceive`) are unaffected. `ApproovShapesTests.testApproovAdaptsBeforeMoyaPluginPrepare` checks this ordering against the locked dependencies.
+
+## Errors in Moya Results
+
+Moya reports a backend rejection as `.success` with an HTTP 4xx status, so check `response.statusCode`. A request that Approov stopped, for example because of a network problem, arrives as `.failure`: a `MoyaError.underlying` that holds an Alamofire `AFError.requestAdaptationFailed`, with the `ApproovError` inside:
+
+```swift
+import Alamofire
+import ApproovAFSession
+
+provider.request(target) { result in
+    if case .failure(.underlying(let error, _)) = result,
+       let approovError = error.asAFError?.underlyingError as? ApproovError {
+        // show a message without revealing device details; log approovError
+    }
+}
+```
+
+A connection that Approov pinning refuses fails with `AFError.serverTrustEvaluationFailed`, which holds a `URLError` (`.serverCertificateUntrusted`). The package lists each error in [errors your app can see](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#errors-your-app-can-see). `ShapesClient.swift` in the Shapes sample handles each one.
 
 ## Network Retry Options
 
@@ -47,7 +65,7 @@ let manager = ApproovTrustManager(evaluators: evaluators)
 let session = ApproovSession(startRequestsImmediately: false, serverTrustManager: manager)
 ```
 
-This approach will use the Approov dynamic pinning for all hosts that are being [managed](https://approov.io/docs/latest/approov-usage-documentation/#managing-api-domains) by Approov. Other host names will be passed to your custom evaluators. If you specify an evaluator that is also managed by Approov, then Approov will take precedence. Only set `allHostsMustBeEvaluated: true` if every host the app contacts is listed in `evaluators`: in bypass mode, or for hosts not explicitly added to Approov, the setting rejects any host without its own evaluator.
+This approach will use the Approov dynamic pinning for all hosts that are being [managed](https://docs.approov.io/backend-integration/managing-api-domains/) by Approov. Other host names will be passed to your custom evaluators. If you specify an evaluator that is also managed by Approov, then Approov will take precedence. Only set `allHostsMustBeEvaluated: true` if every host the app contacts is listed in `evaluators`: in bypass mode, or for hosts not explicitly added to Approov, the setting rejects any host without its own evaluator.
 
 ## Alamofire Requests
 

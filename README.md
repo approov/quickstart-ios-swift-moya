@@ -1,87 +1,341 @@
-# Approov Quickstart: iOS Swift Moya
+# Approov Tutorial: iOS Swift Moya
 
-[![CI](https://github.com/approov/quickstart-ios-swift-moya/actions/workflows/ios.yml/badge.svg)](https://github.com/approov/quickstart-ios-swift-moya/actions/workflows/ios.yml)
+**This tutorial is for iOS apps written in Swift that use [Moya](https://github.com/Moya/Moya) for their API calls.** It adds Approov to a sample app with the [Approov Alamofire package](https://github.com/approov/approov-service-alamofire), which works with Moya. Using another language or networking library? See the [other quickstarts](https://approov.io/resource/quickstarts/).
 
-This quickstart is for native iOS apps written in Swift that use [Moya](https://github.com/Moya/Moya) to make the API calls you want to protect with Approov. Moya runs on Alamofire, so you add Approov by giving your `MoyaProvider` an `ApproovSession` from the [Approov Alamofire service](https://github.com/approov/approov-service-alamofire). It adds Approov tokens, pins connections, and can also protect secrets and sign requests. Your Moya targets do not change.
+The sample app, Shapes, asks an API for a random shape. Right now, anyone who copies the app's API key gets a shape too. **After this tutorial, only your app does.**
 
-You need an Approov trial or paid account and its configuration string, which is in your onboarding email or available with `approov sdk -getConfigString`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/how-it-works-dark.svg">
+  <img alt="Now the Shapes app and anyone with a copied API key both get a shape. After this tutorial the app proves to the Approov cloud that it is genuine, gets a token and sends it with a signed request, so a copied key is rejected." src="readme-images/how-it-works-light.svg">
+</picture>
 
-> **New to Approov? Start with the [Shapes example](SHAPES-EXAMPLE.md).** It walks you through running a small Moya app, adding Approov to it, and seeing its API requests being accepted, and then adds message signing and secrets protection. The sample targets iOS 15 and is tested with Xcode 26.4 and 27.2.
+## How the Alamofire package works
 
-The rest of this page lists the steps for adding Approov to your own Moya app. In the Shapes sample, each step is marked with an `APPROOV STEP` comment in `ShapesNetworking.swift`.
+You don't rewrite your Moya targets. Moya sends its requests through an Alamofire `Session`, and `ApproovSession` is an Alamofire `Session`. Give one to your `MoyaProvider`, and it adds what Approov needs to each request. In this tutorial that is one change, in step 6.
 
-## ADDING APPROOV SERVICE DEPENDENCY
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/package-dark.svg">
+  <img alt="Your Moya targets build requests as before, and your MoyaProvider sends them through an ApproovSession. It keeps your targets and the headers they declare and, before each request is sent, adds the Approov token, fills in secure strings, signs the request if you turn it on, and checks the connection goes to the real API. It uses the Approov SDK, which talks to the Approov cloud." src="readme-images/package-light.svg">
+</picture>
 
-In Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/approov/approov-service-alamofire.git`, choose **Exact Version** `3.7.0`, and add the `ApproovAFSession` product to your app target.
+To add Approov to your own app later, follow the [package README](https://github.com/approov/approov-service-alamofire) and [Moya options](MOYA-OPTIONS.md).
 
-![Add Package Dependency](readme-images/add-package-repository.png)
+## What you will do
 
-This also brings in Alamofire and the closed-source [Approov SDK](https://github.com/approov/approov-ios-sdk) 3.7.0, which needs iOS 12 or later. You import the module as `ApproovAFSession`; the session class it provides is `ApproovSession`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/journey-dark.svg">
+  <img alt="What the API checks as you go: API key only at step 1, an Approov token from step 7, a signature from step 8, and at step 9 the API key is delivered at runtime as a secure string." src="readme-images/journey-light.svg">
+</picture>
 
-## INITIALIZING APPROOV
+Nine steps, about 20 minutes. Each line of code you change is marked with a `STEP` comment and its number.
 
-Initialize Approov once at launch, in `application(_:didFinishLaunchingWithOptions:)`, before you create any provider:
+## Before you start
+
+* An Approov account. Your **config string** is in your onboarding email.
+* The [Approov CLI](https://docs.approov.io/getting-started/cli-installation/), signed in. Step 9 needs an admin role.
+* [Xcode](https://developer.apple.com/xcode/) 26.4 or later.
+* An iPhone simulator, or an iPhone with iOS 15 or later.
+* This repo:
+
+    ```sh
+    git clone https://github.com/approov/quickstart-ios-swift-moya.git
+    ```
+
+## Run it
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-1-dark.svg">
+  <img alt="Step 1 of 9, run it. Changes: run the app." src="readme-images/step-1-light.svg">
+</picture>
+
+### Run the app
+
+Open `shapes-app/ApproovShapes.xcodeproj` in Xcode. Xcode fetches Moya, Alamofire and the Approov package the first time. Choose the `ApproovShapes` scheme and an iPhone simulator, then run the app. Tap **Get shape**.
+
+<img src="readme-images/shapes-good.png" width="240" alt="The Shapes app showing a triangle, with only the API key segment of the protection meter filled">
+
+The meter at the top shows what the API checks. Right now it checks only an API key, and the key is inside the app. **Anyone who copies the key gets a shape too.**
+
+<details>
+<summary>What else is on the screen</summary>
+
+* **Say hello** checks that the app can reach `https://shapes.approov.io/hello`.
+* When a request fails, the card under the shape says why and what to check.
+* Each result is also logged to the Xcode console, for example `Shapes GET /v3/shapes 400 token_missing <request ID>`. Include that line if you contact Approov support.
+* Each request sends `X-Approov-Quickstart: quickstart-ios-swift-moya`, so the Shapes API can count how many people reach each step.
+* The project has unit tests. [Testing](TESTING.md) says how to run them.
+</details>
+
+## Set up Approov
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/part-setup-dark.svg">
+  <img alt="The project already has the package. You change ViewController.swift, and run approov api -add and approov forcepass -getDevKey in the terminal, so the Approov cloud knows your API and your app." src="readme-images/part-setup-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-2-dark.svg">
+  <img alt="Step 2 of 9, set up Approov. Changes: Xcode." src="readme-images/step-2-light.svg">
+</picture>
+
+### Check the package
+
+This project already has the package, so you don't add anything. In Xcode, select the `ApproovShapes` project and open **Package Dependencies**. You see `approov-service-alamofire` 3.7.0 next to Moya and Alamofire. Its `ApproovAFSession` product is in the `ApproovShapes` target. The package brings in the Approov SDK 3.7.0.
+
+<details>
+<summary>Why it is already here, and adding it to your own app</summary>
+
+The result card uses the package to explain Approov errors, and the unit tests use it too. So the project pins 3.7.0 exactly, and CI checks the lockfile.
+
+In your own app, choose **File > Add Package Dependencies...** and enter:
+
+```text
+https://github.com/approov/approov-service-alamofire.git
+```
+
+Choose the rule **Up to Next Major Version** from `3.7.0`, and add the `ApproovAFSession` product to your app target. It uses the Alamofire package that Moya already brings in. If your app uses CocoaPods, the [package README](https://github.com/approov/approov-service-alamofire#cocoapods) has the `Podfile` lines.
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-3-dark.svg">
+  <img alt="Step 3 of 9, set up Approov. Changes: terminal." src="readme-images/step-3-light.svg">
+</picture>
+
+### Tell Approov about the API
+
+```sh
+approov api -add shapes.approov.io
+```
+
+<details>
+<summary>Why</summary>
+
+The package adds an Approov token only to requests to domains you add here. Approov signs tokens for `shapes.approov.io` with a key the Shapes API knows, so the API can check them.
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-4-dark.svg">
+  <img alt="Step 4 of 9, set up Approov. Changes: ViewController.swift." src="readme-images/step-4-light.svg">
+</picture>
+
+### Start Approov before the first request
+
+In `ViewController.swift`, uncomment the `STEP 4` import and the `STEP 4` line in `viewDidLoad()`. Replace `<enter-your-config-string-here>` with your config string:
 
 ```swift
 import ApproovAFSession
-
-do {
-    try ApproovService.initialize(config: "<enter-your-config-string-here>")
-} catch {
-    // Keep going: requests are then sent without Approov tokens, and your backend rejects them.
-    NSLog("Approov initialization failed: %@", error.localizedDescription)
-}
+...
+        try! ApproovService.initialize(config: "<enter-your-config-string-here>")
 ```
 
-Apply optional settings, such as token binding, secret substitution or message signing, **after** this call, because initialization resets them. An empty configuration string starts Approov in bypass mode, where requests are not protected. Never log Approov tokens or the configuration string.
+The config string tells the Approov SDK which account your app belongs to, and holds that account's public key. It looks like `#123456#K/XPlLtfcwnWkzv99Wj5VmAxo4CrU267J1KlQyoz8Qo=`. It is not a secret. If you can't find it, run `approov sdk -getConfigString`.
 
-## USING MOYA WITH APPROOV
+<details>
+<summary>Where to start Approov in your own app</summary>
 
-Create each `MoyaProvider` with an `ApproovSession`, and keep a reference to the provider while its requests run:
+`viewDidLoad()` runs once here, before the first request. In your own app, start Approov in `application(_:didFinishLaunchingWithOptions:)`, as the [package README](https://github.com/approov/approov-service-alamofire#initializing) shows.
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-5-dark.svg">
+  <img alt="Step 5 of 9, set up Approov. Changes: terminal, ViewController.swift." src="readme-images/step-5-light.svg">
+</picture>
+
+### Let your debug build pass
+
+1. Get your account's development key:
+
+    ```sh
+    approov forcepass -getDevKey
+    ```
+
+2. In `ViewController.swift`, uncomment the `STEP 5` line, under the `STEP 4` line. Replace `<enter-your-dev-key-here>` with the key:
+
+    ```swift
+            #if DEBUG
+            ApproovService.setDevKey(devKey: "<enter-your-dev-key-here>")
+            #endif
+    ```
+
+**Never ship the dev key.** Any app that holds it passes Approov's checks. `#if DEBUG` keeps it out of release builds. Don't commit it to a public repo either.
+
+<details>
+<summary>Why, and other ways</summary>
+
+Approov gives a valid token only to an app it recognizes. A simulator build has no Apple signature that Approov can check, so it never passes on its own. The [development key](https://docs.approov.io/operations/app-signing-certificates/development-and-testing/#using-a-development-key) makes a build that holds it pass, also under the debugger. The line comes after `initialize`, because it does nothing before the SDK starts.
+
+Other ways:
+
+* Force one device to pass. Run the app once with Approov, then run `approov forcepass -addDevice latest`.
+* On an iPhone, [register your Apple development certificate](https://docs.approov.io/getting-started/add-app-signing-certificates/).
+</details>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-6-dark.svg">
+  <img alt="Step 6 of 9, set up Approov. Changes: ViewController.swift." src="readme-images/step-6-light.svg">
+</picture>
+
+### Send requests through Approov
+
+In `ViewController.swift`, comment out the `STEP 6` provider line, and uncomment the `STEP 6` lines under it:
 
 ```swift
-import Moya
-import ApproovAFSession
+        //provider = MoyaProvider<MyService>()
 
-guard let session = ApproovSession(startRequestsImmediately: false) else { return }
-let provider = MoyaProvider<MyService>(session: session)
+        if let session = ApproovSession(startRequestsImmediately: false) {
+            provider = MoyaProvider<MyService>(session: session)
+        }
 ```
 
-`startRequestsImmediately: false` lets Moya attach its handlers before each request starts.
+<details>
+<summary>What this provider does</summary>
 
-> **Declare headers in your targets, not in plugins.** Approov processes a request before Moya plugins run their `prepare` step, so it cannot bind, substitute or sign a header added by a plugin such as `AccessTokenPlugin`. Put such headers in the target's `headers`. See [Moya options](MOYA-OPTIONS.md#moya-plugins-and-approov).
+For each request to a domain you added in step 3, its session:
 
-## FAILURE HANDLING
+* fetches an Approov token and sends it in the `Approov-Token` header
+* checks that the connection goes to the real API, using Approov's [Managed Trust Roots](https://docs.approov.io/security-configuration/dynamic-pinning/#managed-trust-roots), so a proxy can't read or change the request
 
-Your backend enforces Approov by checking the token on every request, so a request that reaches it without a valid token is refused there. The service layer sends a request whenever the backend can make that decision, and holds it back only when sending would not help:
+`startRequestsImmediately: false` lets Moya attach its handlers before each request starts. Approov reads each request before Moya plugins run, so a header that Approov signs or fills in must be in the target's `headers`, as `Api-Key` is in `MyService.swift`. More in [Moya options](MOYA-OPTIONS.md#moya-plugins-and-approov).
 
-| Situation | Request | Result |
-| --- | --- | --- |
-| The app passes attestation | Sent with a valid Approov token | The backend serves it |
-| The app fails attestation | Sent with a token that does not verify | The backend rejects it |
-| Initialization failed, or the Approov service is unavailable | Sent without a token | The backend rejects protected requests |
-| The API domain is not added to Approov | Sent unchanged | – |
-| No token because of a network problem, or a man-in-the-middle is detected | **Not sent** | `.failure` with a retryable Approov networking error |
-| A secret cannot be fetched for substitution | Sent with the fetch status, such as `REJECTED`, in place of the secret | The backend rejects it |
-| The server certificate does not match the Approov pins | **Not sent** | `.failure` with a `URLError` (`.serverCertificateUntrusted`) |
+**Say hello** uses the same provider. `/hello` does not check the token.
+</details>
 
-A temporary network problem therefore gives the app an error it can retry, rather than a backend rejection. A failed secret fetch never sends the placeholder or the secret. Pinning is always enforced because a man-in-the-middle could read everything on the connection, including tokens, secrets and user data. To change the decision for a particular status, install a custom service mutator; see [Reference](REFERENCE.md).
+## Prove it's your app
 
-## CHECKING IT WORKS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/part-token-dark.svg">
+  <img alt="The app proves to the Approov cloud that it is genuine and gets a token. Its request carries the API key, the Approov token and a signature, and the Shapes API checks all three." src="readme-images/part-token-light.svg">
+</picture>
 
-Until you add your API domains to Approov, requests are sent without an Approov token. Your app still contacts the Approov cloud, and you can see the results in [Live Metrics](https://approov.io/docs/latest/approov-usage-documentation/#metrics-graphs) within a minute or so. To see what Approov did with each request, search the device console for `ApproovService`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-7-dark.svg">
+  <img alt="Step 7 of 9, prove it's your app. Changes: MyService.swift, run the app." src="readme-images/step-7-light.svg">
+</picture>
 
-With Moya, a backend rejection arrives as `.success` with an HTTP 4xx status, so check `response.statusCode`. A request that Approov did not send arrives as `.failure`; see [failure handling](#failure-handling).
+### Check the Approov token
 
-## NEXT STEPS
+In `MyService.swift`, change `v1` to `v3` in `currentShapesEndpoint`:
 
-To protect your APIs or secrets, choose one or both of these options:
+```swift
+    static let currentShapesEndpoint = "v3"
+```
 
-* [API protection](API-PROTECTION.md): your backend checks an [Approov token](https://approov.io/docs/latest/approov-usage-documentation/#approov-tokens) on each request. Optionally, add message signing and token binding.
-* [Secrets protection](SECRETS-PROTECTION.md): API keys and other secrets are delivered at runtime to apps that pass attestation, so they are no longer in the app code.
+Run the app and tap **Get shape**. You should see:
 
-See also:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/meter-v3-dark.svg">
+  <img alt="Protection meter with API key and Approov on, Signature off" src="readme-images/meter-v3-light.svg">
+</picture>
 
-* [Moya options](MOYA-OPTIONS.md): plugins, retries, trust managers and delegates with `ApproovSession`.
-* [Reference](REFERENCE.md): the `ApproovService` API for service 3.7.0.
-* [Testing](TESTING.md): running the sample's tests, and checks before you release.
+**A copied key is no longer enough.** The v3 endpoint also needs a valid Approov token, and only your app, on a device that passed Approov's checks, gets one. No shape? See [If you don't get a shape](#if-you-dont-get-a-shape).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-8-dark.svg">
+  <img alt="Step 8 of 9, prove it's your app. Changes: ViewController.swift, terminal, MyService.swift, run the app." src="readme-images/step-8-light.svg">
+</picture>
+
+### Sign each request
+
+1. In `ViewController.swift`, uncomment the `STEP 8` lines.
+2. Put each app install's public key in its token, so the API can check signatures:
+
+    ```sh
+    approov policy -setInstallPubKey on
+    ```
+
+3. In `MyService.swift`, change `v3` to `v5` in `currentShapesEndpoint`.
+
+Run the app and tap **Get shape**. You should see:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/meter-v5-dark.svg">
+  <img alt="Protection meter with API key, Approov and Signature all on" src="readme-images/meter-v5-light.svg">
+</picture>
+
+<details>
+<summary>Why sign requests</summary>
+
+A token proves the app is genuine, but someone who captures a token could attach it to a different request until it expires. A signature covers the request itself, and is made with a key that never leaves this app install: it is held in the Secure Enclave. The package adds `Signature` and `Signature-Input` headers to each request that carries a token.
+
+The `STEP 8` lines must come after `initialize`, because `initialize` resets the configuration. If message signing is off for your account, you still get a shape, and the meter says the requests are not signed. More in [message signing](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#message-signing).
+</details>
+
+## Runtime Secrets
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/part-secret-dark.svg">
+  <img alt="Your code sends a placeholder. The Approov package swaps in the real key, which the Approov cloud delivers at runtime as a secure string only to a genuine app, and the Shapes API gets the real key." src="readme-images/part-secret-light.svg">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="readme-images/step-9-dark.svg">
+  <img alt="Step 9 of 9, Runtime Secrets. Changes: MyService.swift, terminal, ViewController.swift, run the app." src="readme-images/step-9-light.svg">
+</picture>
+
+### Deliver the API key at runtime
+
+Use this when you can't change the API, for example when a third party runs it. With Approov Runtime Secrets, the key no longer ships in your app. Approov stores it as a **secure string** and delivers it at runtime, only to your genuine app.
+
+1. In `MyService.swift`, change `v5` back to `v1` in `currentShapesEndpoint`, and replace the API key with a placeholder:
+
+    ```swift
+        static let apiSecretKey = "shapes_api_key_placeholder"
+    ```
+
+2. Store the real key in Approov as a secure string:
+
+    ```sh
+    approov secstrings -addKey shapes_api_key_placeholder -predefinedValue yXClypapWNHIifHUWmBIyPFAm
+    ```
+
+3. In `ViewController.swift`, uncomment the `STEP 9` line.
+
+Run the app and tap **Get shape**. You get a shape, **but the key is no longer in the app.** The app sends the placeholder, and the package swaps in the secure string just before the request leaves, only on a device that passed Approov's checks.
+
+<details>
+<summary>More about secure strings</summary>
+
+The `STEP 9` line tells the package that the `Api-Key` header holds the name of a [secure string](https://docs.approov.io/backend-integration/secure-strings/). The header must be in the target's `headers`, because the package does not see headers that a Moya plugin adds. You can use both approaches in one app: tokens for the APIs you run, secure strings for the ones you don't.
+</details>
+
+## If you don't get a shape
+
+The card under the shape says what went wrong. Tap the copy button to copy the request ID for support.
+
+<img src="readme-images/shapes-token-missing.png" width="240" alt="The Shapes app showing a token_missing rejection with a hint">
+
+| The card shows | Check |
+|---|---|
+| `token_missing` | Step 6 is done, and `approov api -list` shows `shapes.approov.io` (step 3). |
+| `token_signature_invalid` | The device failed Approov's checks. Check the dev key in step 5, and that you run a debug build. |
+| `api_key_invalid` | In step 9, check the `secstrings` command and the `STEP 9` line. |
+| Not sent, with an ARC | Approov stopped the request. Send the ARC to support, or [decode it](https://docs.approov.io/app-integration/frontend/attestation/#decoding-an-attestation-response-code). |
+| Not sent, pinning check | A proxy such as Charles or mitmproxy is intercepting traffic. Turn it off. |
+
+If the app stops as soon as it starts, the config string in step 4 is not complete. `try!` stops the app when `initialize` rejects it. Copy the config string again.
+
+<details>
+<summary>Still stuck</summary>
+
+* See why a device failed: turn on the package's debug log, then look in the Xcode console for the `ApproovService` token line and its `arc` value. More in [diagnostics](https://github.com/approov/approov-service-alamofire/blob/main/ADVANCED.md#diagnostics). Add this line after the `STEP 4` line:
+
+    ```swift
+            ApproovService.setLoggingLevel(.debug)
+    ```
+
+* See your account's results with `approov metrics`. They show up within a minute.
+* If your device fails your security policy, force the device that fetched a token most recently to pass:
+
+    ```sh
+    approov forcepass -addDevice latest
+    ```
+</details>
+
+## Next: your own app
+
+The Shapes API did the server side for you. For your own app:
+
+1. Add Approov with the [package README](https://github.com/approov/approov-service-alamofire), and give each `MoyaProvider` an `ApproovSession`, as in step 6. [Moya options](MOYA-OPTIONS.md) covers plugins, retries and the errors Moya returns.
+2. [Check Approov tokens on your backend](https://docs.approov.io/getting-started/integrate-backend/). Until your backend checks them, your API is not protected.
+3. [Register your release signing certificate](https://docs.approov.io/getting-started/add-app-signing-certificates/).
+4. [Go live](https://docs.approov.io/getting-started/go-live/): monitor first, then reject requests without a valid token.

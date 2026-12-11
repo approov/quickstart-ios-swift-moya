@@ -234,7 +234,7 @@ final class ApproovShapesTests: XCTestCase {
         wait(for: [completed], timeout: 5)
     }
 
-    // Mirrors the unwrapping shown in SECRETS-PROTECTION.md#handling-rejections.
+    // Mirrors the unwrapping shown in MOYA-OPTIONS.md#errors-in-moya-results.
     func testApproovErrorCanBeReadFromMoyaError() {
         let networking = ApproovError.networkingError(message: "offline")
         let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: networking), nil))
