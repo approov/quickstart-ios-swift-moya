@@ -17,20 +17,38 @@
 import UIKit
 import Moya
 
+// *** STEP 4: UNCOMMENT THE LINE BELOW TO ADD APPROOV ***
+//import ApproovAFSession
+
 class ViewController: UIViewController {
     // Retained for the view's lifetime: requests are cancelled if their provider is released.
     var provider: MoyaProvider<MyService>?
 
     // Makes the requests and reads the results (see ShapesClient.swift). It is created on first use, after
-    // viewDidLoad has set up the provider. AppDelegate.swift has already chosen the shapes endpoint.
-    lazy var shapesClient = ShapesClient(provider: provider, shapeTarget: ShapesNetworking.shapeTarget)
+    // viewDidLoad has set up the provider. The shapes endpoint and the API key are in MyService.swift.
+    lazy var shapesClient = ShapesClient(provider: provider, shapeTarget: .Shape(endpoint: MyService.currentShapesEndpoint))
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // *** COMMENT OUT IF USING APPROOV
+
+        // *** STEP 4: UNCOMMENT THE LINE BELOW AND ADD YOUR CONFIG STRING ***
+        //try! ApproovService.initialize(config: "<enter-your-config-string-here>")
+
+        // *** STEP 6: COMMENT OUT THE LINE BELOW ***
         provider = MoyaProvider<MyService>()
-        // *** UNCOMMENT TO USE APPROOV: an Approov-backed provider for every protected request
-        // provider = try? ShapesNetworking.makeProvider()
+
+        // *** STEP 6: UNCOMMENT THE LINES BELOW TO SEND REQUESTS THROUGH APPROOV ***
+        //if let session = ApproovSession(startRequestsImmediately: false) {
+        //    provider = MoyaProvider<MyService>(session: session)
+        //}
+
+        // *** STEP 8: UNCOMMENT THE LINES BELOW TO SIGN EACH REQUEST ***
+        //ApproovService.setServiceMutator(
+        //    ApproovDefaultMessageSigning().setDefaultFactory(
+        //        ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory()))
+
+        // *** STEP 9: UNCOMMENT THE LINE BELOW TO PROTECT THE API KEY ***
+        //ApproovService.addSubstitutionHeader(header: "Api-Key", prefix: nil)
 
         // Set up the screen
         shapesView.configure(subtitle: "Swift · Moya", shapesPath: shapesClient.shapesPath)

@@ -15,8 +15,8 @@
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 // Calls the Shapes API through the app's MoyaProvider and turns each response or error into a ShapesResult for
-// the screen. You do not need to change it to add Approov: the tutorial steps are in AppDelegate.swift,
-// ViewController.swift, MyService.swift and ShapesNetworking.swift.
+// the screen. You do not need to change it to add Approov: the tutorial steps are in ViewController.swift
+// and MyService.swift.
 
 import Foundation
 import Alamofire
