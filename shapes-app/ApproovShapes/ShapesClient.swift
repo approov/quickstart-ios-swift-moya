@@ -15,8 +15,8 @@
 // THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 // Calls the Shapes API through the app's MoyaProvider and turns each response or error into a ShapesResult for
-// the screen. You do not need to change it to add Approov: the tutorial steps are in AppDelegate.swift,
-// ViewController.swift, MyService.swift and ShapesNetworking.swift.
+// the screen. You do not need to change it to add Approov: the tutorial steps are in ViewController.swift
+// and MyService.swift.
 
 import Foundation
 import Alamofire
@@ -258,7 +258,7 @@ final class ShapesClient {
         }
     }
 
-    static let setupHint = "Check the Approov setup steps in this quickstart's README: the config string, and that the SDK starts before the first request."
+    static let setupHint = "Check step 4 of the tutorial: the config string, and that Approov is initialized before the first request."
 
     static func pinning(message: String) -> ShapesResult {
         return notSent(stage: .rejected, tone: .error, title: "The connection failed Approov's pinning check",

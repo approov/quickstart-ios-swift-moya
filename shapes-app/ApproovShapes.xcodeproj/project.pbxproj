@@ -23,7 +23,6 @@
 		8475651A21EFCC4A0094ED94 /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8475651921EFCC4A0094ED94 /* ViewController.swift */; };
 		8475651D21EFCC4A0094ED94 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 8475651B21EFCC4A0094ED94 /* Main.storyboard */; };
 		8475652221EFCC4B0094ED94 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 8475652021EFCC4B0094ED94 /* LaunchScreen.storyboard */; };
-		94C2CE871EA055988F3D85AB /* ShapesNetworking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BCEB6DB53DB5DF28B953138 /* ShapesNetworking.swift */; };
 		C64F1134D9A4C2642A3EAD78 /* Moya in Frameworks */ = {isa = PBXBuildFile; productRef = 211BFC8AA1E5A6EA218211D7 /* Moya */; };
 /* End PBXBuildFile section */
 
@@ -59,7 +58,6 @@
 		C93B2C9308E5A4517D5A1061 /* ShapesClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapesClient.swift; sourceTree = "<group>"; };
 		25EE48C62E605732008E2FA0 /* MyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyService.swift; sourceTree = "<group>"; };
 		595FCE707508A1C9E8C8A05C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
-		7BCEB6DB53DB5DF28B953138 /* ShapesNetworking.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShapesNetworking.swift; sourceTree = "<group>"; };
 		846743E621EFD27A00EEE48A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8475651421EFCC4A0094ED94 /* ApproovShapes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ApproovShapes.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8475651721EFCC4A0094ED94 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -145,7 +143,6 @@
 				8475652021EFCC4B0094ED94 /* LaunchScreen.storyboard */,
 				8475651B21EFCC4A0094ED94 /* Main.storyboard */,
 				8475651921EFCC4A0094ED94 /* ViewController.swift */,
-				7BCEB6DB53DB5DF28B953138 /* ShapesNetworking.swift */,
 			);
 			path = ApproovShapes;
 			sourceTree = "<group>";
@@ -285,7 +282,6 @@
 				8475651A21EFCC4A0094ED94 /* ViewController.swift in Sources */,
 				8475651821EFCC4A0094ED94 /* AppDelegate.swift in Sources */,
 				A9F134C72EA2C8A100D72C41 /* SceneDelegate.swift in Sources */,
-				94C2CE871EA055988F3D85AB /* ShapesNetworking.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

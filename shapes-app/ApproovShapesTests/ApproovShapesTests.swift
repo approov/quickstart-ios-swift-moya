@@ -11,35 +11,56 @@ final class ApproovShapesTests: XCTestCase {
         try XCTSkipIf(ApproovService.isApproovEnabled(), "Requires a bypass-mode process")
     }
 
-    // A failed setup keeps networking available: the service layer sends requests without
-    // Approov headers to the configured endpoint, where the backend rejects them.
-    func testFailedSetupStillSendsRequestsWithoutApproov() throws {
+    // Starts Approov as tutorial steps 4 and 8 do. An invalid config string throws; the app's step 4
+    // line uses try!, so the app stops, but the tests carry on without Approov.
+    private func initializeApproov(config: String, messageSigning: Bool = false) {
+        try? ApproovService.initialize(config: config)
+        if messageSigning {
+            ApproovService.setServiceMutator(
+                ApproovDefaultMessageSigning().setDefaultFactory(
+                    ApproovDefaultMessageSigning.generateDefaultSignatureParametersFactory()))
+        }
+    }
+
+    // The provider tutorial step 6 creates, with a configuration the tests choose
+    private func makeApproovProvider(configuration: URLSessionConfiguration) throws -> MoyaProvider<MyService> {
+        let session = try XCTUnwrap(ApproovSession(configuration: configuration, startRequestsImmediately: false))
+        return MoyaProvider<MyService>(session: session)
+    }
+
+    // An invalid config string is rejected. Without Approov, the service layer still sends requests,
+    // without Approov headers, and the backend rejects them.
+    func testInvalidConfigStringIsRejectedAndRequestsLeaveWithoutApproov() throws {
         try requireBypassProcess()
-        ShapesNetworking.initialize(config: "invalid-sdk-configuration")
-        defer { ShapesNetworking.initialize(config: "") }
-        XCTAssertFalse(ShapesNetworking.isProtected)
-        XCTAssertEqual(ShapesNetworking.shapeTarget, .ProtectedShape)
-        let request = try capturedRequest(for: ShapesNetworking.shapeTarget)
+        XCTAssertThrowsError(try ApproovService.initialize(config: "invalid-sdk-configuration"))
+        defer { initializeApproov(config: "") }
+        XCTAssertFalse(ApproovService.isApproovEnabled())
+        let request = try capturedRequest(for: .Shape(endpoint: "v3"))
         XCTAssertEqual(request.url?.path, "/v3/shapes")
         XCTAssertNil(request.value(forHTTPHeaderField: "Approov-Token"))
         XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
     }
 
-    func testSigningWithoutConfigurationStaysUnprotected() throws {
+    func testSigningWithoutConfigStringStaysUnprotected() throws {
         try requireBypassProcess()
-        ShapesNetworking.initialize(config: "", messageSigning: true)
-        defer { ShapesNetworking.initialize(config: "") }
-        XCTAssertEqual(ShapesNetworking.shapeTarget, .Shape)
-        XCTAssertFalse(ShapesNetworking.isProtected)
-        let request = try capturedRequest(for: ShapesNetworking.shapeTarget)
+        initializeApproov(config: "", messageSigning: true)
+        defer { initializeApproov(config: "") }
+        XCTAssertFalse(ApproovService.isApproovEnabled())
+        let request = try capturedRequest(for: .Shape(endpoint: "v5"))
         XCTAssertNil(request.value(forHTTPHeaderField: "Signature"))
     }
 
-    // Sends a request through the app's provider and returns what reached the transport.
+    // The app starts on v1 with the API key in the code, as tutorial step 1 says
+    func testAppStartsOnV1WithTheAPIKey() {
+        XCTAssertEqual(MyService.currentShapesEndpoint, "v1")
+        XCTAssertEqual(MyService.apiSecretKey, "yXClypapWNHIifHUWmBIyPFAm")
+    }
+
+    // Sends a request through an Approov provider and returns what reached the transport.
     private func capturedRequest(for target: MyService) throws -> URLRequest {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CaptureProtocol.self]
-        let provider = try ShapesNetworking.makeProvider(configuration: configuration)
+        let provider = try makeApproovProvider(configuration: configuration)
         let completed = expectation(description: "captured \(target)")
         var captured: URLRequest?
         CaptureProtocol.onRequest = { captured = $0 }
@@ -189,7 +210,7 @@ final class ApproovShapesTests: XCTestCase {
                      sampleResponseClosure: { .networkResponse(200, Data("hello".utf8)) },
                      method: target.method, task: target.task, httpHeaderFields: target.headers)
         }, stubClosure: MoyaProvider.delayedStub(0.3))
-        let client = ShapesClient(provider: provider, shapeTarget: .Shape)
+        let client = ShapesClient(provider: provider, shapeTarget: .Shape(endpoint: "v1"))
         let completed = expectation(description: "first request")
         XCTAssertTrue(client.sayHello { result in
             XCTAssertEqual(result.stage, .hello)
@@ -202,7 +223,7 @@ final class ApproovShapesTests: XCTestCase {
     }
 
     func testMissingProviderShowsSetupState() {
-        let client = ShapesClient(provider: nil, shapeTarget: .ProtectedShape)
+        let client = ShapesClient(provider: nil, shapeTarget: .Shape(endpoint: "v3"))
         XCTAssertEqual(client.shapesPath, "/v3/shapes")
         let completed = expectation(description: "setup state")
         client.getShape { result in
@@ -213,7 +234,7 @@ final class ApproovShapesTests: XCTestCase {
         wait(for: [completed], timeout: 5)
     }
 
-    // Mirrors the unwrapping shown in SECRETS-PROTECTION.md#handling-rejections.
+    // Mirrors the unwrapping shown in MOYA-OPTIONS.md#errors-in-moya-results.
     func testApproovErrorCanBeReadFromMoyaError() {
         let networking = ApproovError.networkingError(message: "offline")
         let result: Result<Response, MoyaError> = .failure(.underlying(AFError.requestAdaptationFailed(error: networking), nil))
@@ -243,9 +264,9 @@ final class ApproovShapesTests: XCTestCase {
 
     func testTargetsUseHTTPSAndExpectedPaths() throws {
         for (target, path) in [(MyService.Hello, "/hello"),
-                               (.Shape, "/v1/shapes"),
-                               (.ProtectedShape, "/v3/shapes"),
-                               (.SignedShape, "/v5/shapes")] {
+                               (.Shape(endpoint: "v1"), "/v1/shapes"),
+                               (.Shape(endpoint: "v3"), "/v3/shapes"),
+                               (.Shape(endpoint: "v5"), "/v5/shapes")] {
             let request = try MoyaProvider<MyService>.defaultEndpointMapping(for: target).urlRequest()
             XCTAssertEqual(request.url?.scheme, "https")
             XCTAssertEqual(request.url?.host, "shapes.approov.io")
@@ -258,12 +279,12 @@ final class ApproovShapesTests: XCTestCase {
 
     func testMoyaUsesApproovSessionAndBypassPreservesRequest() throws {
         try requireBypassProcess()
-        ShapesNetworking.initialize(config: "")
+        initializeApproov(config: "")
         XCTAssertTrue(ApproovService.isInitialized())
         XCTAssertFalse(ApproovService.isApproovEnabled())
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CaptureProtocol.self]
-        let provider = try ShapesNetworking.makeProvider(configuration: configuration)
+        let provider = try makeApproovProvider(configuration: configuration)
         XCTAssertTrue(provider.session is ApproovSession)
         XCTAssertFalse(provider.session.startRequestsImmediately)
         let completed = expectation(description: "request through real Approov interceptor")
@@ -288,7 +309,7 @@ final class ApproovShapesTests: XCTestCase {
     // plugin-added headers; TargetType headers and ApproovSession adapters are visible.
     func testApproovAdaptsBeforeMoyaPluginPrepare() throws {
         try requireBypassProcess()
-        ShapesNetworking.initialize(config: "")
+        initializeApproov(config: "")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [CaptureProtocol.self]
         let probe = HeaderProbe()
@@ -310,10 +331,10 @@ final class ApproovShapesTests: XCTestCase {
         guard ProcessInfo.processInfo.environment["RUN_LIVE_TESTS"] == "1" else {
             throw XCTSkip("Set RUN_LIVE_TESTS=1 to exercise the public Shapes API")
         }
-        ShapesNetworking.initialize(config: "")
-        let provider = try ShapesNetworking.makeProvider(configuration: .ephemeral)
+        initializeApproov(config: "")
+        let provider = try makeApproovProvider(configuration: .ephemeral)
 
-        for target in [MyService.Hello, .Shape] {
+        for target in [MyService.Hello, .Shape(endpoint: "v1")] {
             let completed = expectation(description: "live \(target)")
             provider.request(target) { result in
                 switch result {
@@ -338,16 +359,16 @@ final class ApproovShapesTests: XCTestCase {
         try requireBypassProcess()
         // Bypass mode and a failed setup both send the request without a token; the backend rejects it.
         for config in ["", "invalid-sdk-configuration"] {
-            ShapesNetworking.initialize(config: config)
-            let provider = try ShapesNetworking.makeProvider(configuration: .ephemeral)
-            for target in [MyService.ProtectedShape, .SignedShape] {
+            initializeApproov(config: config)
+            let provider = try makeApproovProvider(configuration: .ephemeral)
+            for target in [MyService.Shape(endpoint: "v3"), .Shape(endpoint: "v5")] {
                 let response = try liveResponse(for: target, using: provider)
                 XCTAssertEqual(response.statusCode, 400, "\(target): \(responseBody(response))")
                 XCTAssertTrue(responseBody(response).lowercased().contains("approov token"), responseBody(response))
             }
         }
-        ShapesNetworking.initialize(config: "")
-        for target in [MyService.ProtectedShape, .SignedShape] {
+        initializeApproov(config: "")
+        for target in [MyService.Shape(endpoint: "v3"), .Shape(endpoint: "v5")] {
             var invalidRequest = try MoyaProvider<MyService>.defaultEndpointMapping(for: target).urlRequest()
             invalidRequest.setValue("invalid-test-token", forHTTPHeaderField: "Approov-Token")
             let invalidResponse = try rawResponse(for: invalidRequest)
@@ -366,25 +387,23 @@ final class ApproovShapesTests: XCTestCase {
         }
 
         // Upgrade the app process to protected mode and prove v3 token acceptance.
-        ShapesNetworking.initialize(config: config)
+        initializeApproov(config: config)
         XCTAssertTrue(ApproovService.isApproovEnabled(), "The supplied config did not enable Approov")
         // Optional development key for simulators; it is held by the native SDK across re-initialization.
         if let devKey = ProcessInfo.processInfo.environment["APPROOV_DEV_KEY"], !devKey.isEmpty {
             ApproovService.setDevKey(devKey: devKey)
         }
-        XCTAssertEqual(ShapesNetworking.shapeTarget, .ProtectedShape)
-        let protectedProvider = try ShapesNetworking.makeProvider(configuration: .ephemeral)
-        let v3Response = try liveResponse(for: .ProtectedShape, using: protectedProvider)
+        let protectedProvider = try makeApproovProvider(configuration: .ephemeral)
+        let v3Response = try liveResponse(for: .Shape(endpoint: "v3"), using: protectedProvider)
         XCTAssertEqual(v3Response.statusCode, 200, "v3 response: \(responseBody(v3Response))")
 
         // v5 must reject an unsigned protected request, then accept installation signing.
-        let unsignedV5Response = try liveResponse(for: .SignedShape, using: protectedProvider)
+        let unsignedV5Response = try liveResponse(for: .Shape(endpoint: "v5"), using: protectedProvider)
         XCTAssertEqual(unsignedV5Response.statusCode, 400,
                           "unsigned v5 response: \(responseBody(unsignedV5Response))")
         XCTAssertTrue(responseBody(unsignedV5Response).lowercased().contains("signature"), responseBody(unsignedV5Response))
-        ShapesNetworking.initialize(config: config, messageSigning: true)
-        XCTAssertEqual(ShapesNetworking.shapeTarget, .SignedShape)
-        let signedResponse = try liveResponse(for: .SignedShape, using: protectedProvider)
+        initializeApproov(config: config, messageSigning: true)
+        let signedResponse = try liveResponse(for: .Shape(endpoint: "v5"), using: protectedProvider)
         XCTAssertEqual(signedResponse.statusCode, 200, "v5 response: \(responseBody(signedResponse))")
         let shown = ShapesClient.result(for: signedResponse, isHello: false)
         XCTAssertNotEqual(shown.stage, .unknownShape, shown.title)
